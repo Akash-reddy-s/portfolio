@@ -37,7 +37,7 @@ export function Contact() {
           stagger: 0.035,
           scrollTrigger: { trigger: title.current, start: "top 88%", once: true },
         });
-        const release = ctx.conditions!.pointer && stretchLetters(split.chars, root.current!);
+        const release = ctx.conditions!.pointer && stretchLetters(split.chars, title.current!);
         return () => {
           if (release) release();
           split.revert();

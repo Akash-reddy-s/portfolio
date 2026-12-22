@@ -39,7 +39,7 @@ export function Hero() {
         gsap.from(split.chars, { yPercent: 120, duration: 1.2, ease: "expo.out", stagger: 0.05, delay: 0.95 });
         gsap.from("[data-intro]", { y: 28, autoAlpha: 0, duration: 1, ease: "expo.out", stagger: 0.08, delay: 1.25 });
 
-        const release = matchMedia(FINE_POINTER).matches && stretchLetters(split.chars, root.current!, 0.34);
+        const release = matchMedia(FINE_POINTER).matches && stretchLetters(split.chars, name.current!, 0.34);
 
         const out = gsap.timeline({
           scrollTrigger: {
@@ -78,7 +78,8 @@ export function Hero() {
         </div>
 
         <div>
-          <div className="mb-6 flex flex-col gap-7 md:mb-4 md:flex-row md:items-end md:justify-between">
+          {/* Above the name, whose letters stretch up into this space. */}
+          <div className="relative z-10 mb-6 flex flex-col gap-7 md:mb-4 md:flex-row md:items-end md:justify-between">
             <div data-out className="md:max-w-[46vw]">
               <p data-intro className="font-display text-[clamp(1.75rem,3.5vw,3.75rem)] font-bold leading-[1.08] tracking-[-0.045em]">
                 Full-stack developer building
