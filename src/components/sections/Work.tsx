@@ -117,7 +117,7 @@ export function Work() {
               onFocus={() => i + 1 !== now && goTo(i + 1)}
               className="chapter flex items-end justify-between gap-10 px-(--gutter) pb-24 lg:pb-28 short:pb-20"
             >
-              <div className="w-full lg:w-[40vw]">
+              <div className="w-full landscape:w-[40vw]">
                 <p className="meta rise mb-3 lg:mb-5">
                   {String(i + 1).padStart(2, "0")} / {p.year}
                 </p>

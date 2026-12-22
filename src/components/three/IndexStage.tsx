@@ -7,7 +7,7 @@ import { activeScene, chapter } from "@/lib/stage";
 
 const IndexCanvas = dynamic(() => import("./IndexCanvas"), { ssr: false });
 
-type Tier = "high" | "low" | "none";
+type Tier = "high" | "touch" | "software" | "none";
 
 function detectTier(): Tier {
   const probe = (options?: WebGLContextAttributes) => {
@@ -16,8 +16,8 @@ function detectTier(): Tier {
     return !!gl;
   };
   if (!probe()) return "none";
-  const slowGpu = !probe({ failIfMajorPerformanceCaveat: true }); // software rendering
-  return slowGpu || matchMedia("(pointer: coarse)").matches || navigator.hardwareConcurrency <= 4 ? "low" : "high";
+  if (!probe({ failIfMajorPerformanceCaveat: true })) return "software";
+  return matchMedia("(pointer: coarse)").matches ? "touch" : "high";
 }
 
 /** One fixed canvas behind the page. Hero and Contact are transparent windows onto it. */
@@ -35,7 +35,7 @@ export function IndexStage() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>
-      {config && config.tier !== "none" && <IndexCanvas key={String(config.still)} low={config.tier === "low"} still={config.still} />}
+      {config && config.tier !== "none" && <IndexCanvas key={String(config.still)} tier={config.tier} still={config.still} />}
       {config?.tier === "none" && active === "work" && (
         <div className="absolute inset-x-0 top-0 h-1/2 lg:inset-y-0 lg:left-auto lg:h-full lg:w-[56%]">
           {projects.map((p, i) => (

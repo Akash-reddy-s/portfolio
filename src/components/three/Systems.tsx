@@ -1,10 +1,11 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { activeScene, beat, model, stage } from "@/lib/stage";
 import { followTheme, pointerOnPlane, usePlates } from "./plates";
-import { systemsVertexShader } from "./shaders";
+import { systemsVertexShader, tileFragmentShader } from "./shaders";
+import { createSun, tileGeometry } from "./tiles";
 
 const { damp, clamp } = THREE.MathUtils;
 const LOOP_SECONDS = 11;
@@ -12,21 +13,29 @@ const LOOP_SECONDS = 11;
 const BEATS = [[0], [0, 0.24, 0.5, 0.72], [0, 0.2, 0.5, 0.68], [0, 0.26, 0.55, 0.78], [0, 0.3, 0.6]];
 /** The phase that best sums up each system in a single frame. */
 const STILL = [0, 0.93, 0.93, 0.27, 0.8];
+const BEVELLED = { geometry: tileGeometry, fragmentShader: tileFragmentShader };
+const PLAIN = { geometry: (count: number) => tileGeometry(count, false), fragmentShader: tileFragmentShader };
 const hit = new THREE.Vector3();
 
-export function Systems({ count, still }: { count: number; still: boolean }) {
+/** `shadows` is the size of the shadow map, 0 for none and plain tiles; `taps` is how many times each pixel reads it. */
+export function Systems({ count, shadows, taps, still }: { count: number; shadows: number; taps: number; still: boolean }) {
   const group = useRef<THREE.Group>(null);
   const size = useThree((s) => s.size);
   const pointer = useRef({ ndc: new THREE.Vector2(), on: 0, seen: -10 });
   const run = useRef({ chapter: 0, loop: 0, pulse: 9, from: 0, to: 0, mix: 1 });
   const { geometry, material } = usePlates(systemsVertexShader, count, {
-    uTime: 3, uStage: 0, uLoop: 0, uPulse: 9, uQuery: 0,
-    uModelFrom: 0, uModelTo: 0, uModelMix: 1, uPointer: new THREE.Vector2(9, 9), uPointerOn: 0,
-  });
+    uTime: 3, uStage: 0, uLoop: 0, uPulse: 9, uQuery: 0, uSpin: 0, uShadow: null, uSun: new THREE.Matrix4(),
+    uModelFrom: 0, uModelTo: 0, uModelMix: 1, uPointer: new THREE.Vector2(9, 9), uPointerOn: 0, uBevel: shadows ? 0.011 : 0,
+  }, shadows ? BEVELLED : PLAIN);
+  const sun = useMemo(() => (shadows ? createSun(geometry, material, shadows, taps) : null), [geometry, material, shadows, taps]);
+  useEffect(() => () => sun?.dispose(), [sun]);
 
   // Compile ahead of time, so the first scroll into the section does not hitch.
   const { gl, scene, camera } = useThree();
-  useEffect(() => void gl.compileAsync(scene, camera), [gl, scene, camera]);
+  useEffect(() => {
+    gl.compileAsync(scene, camera);
+    sun?.prepare(gl);
+  }, [gl, scene, camera, sun]);
 
   useEffect(() => {
     const p = pointer.current;
@@ -41,7 +50,7 @@ export function Systems({ count, still }: { count: number; still: boolean }) {
 
   const shown = activeScene.use() === "work";
 
-  useFrame(({ camera, raycaster, viewport }, delta) => {
+  useFrame(({ gl, camera, raycaster, viewport }, delta) => {
     if (!shown) return;
     const g = group.current!;
     const u = material.uniforms;
@@ -86,6 +95,9 @@ export function Systems({ count, still }: { count: number; still: boolean }) {
     u.uLoop.value = still ? STILL[now] : r.loop;
     u.uPulse.value = r.pulse;
     u.uQuery.value = stage.query;
+    // The globe turns once a question; asking early lets it catch up instead of jumping.
+    const spin = stage.query + u.uLoop.value;
+    u.uSpin.value = still ? spin : damp(u.uSpin.value, spin, 4, dt);
     const phase = u.uLoop.value;
     beat.set(BEATS[now].findLastIndex((start) => phase >= start));
 
@@ -104,6 +116,7 @@ export function Systems({ count, still }: { count: number; still: boolean }) {
     u.uPointerOn.value = p.on;
     if (p.on > 0.01 && pointerOnPlane(g, p.ndc, raycaster, camera, hit)) u.uPointer.value.set(hit.x, hit.y);
     followTheme(material, dt, still);
+    sun?.render(gl, g);
   });
 
   return (

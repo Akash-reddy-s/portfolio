@@ -5,17 +5,22 @@ import { fragmentShader } from "./shaders";
 
 const isLight = () => (document.documentElement.dataset.theme === "light" ? 1 : 0);
 
-/** An instanced set of plates in the shared studio material. Position comes from the vertex shader. */
-export function usePlates(vertexShader: string, count: number, uniforms: Record<string, unknown>) {
+function plateGeometry(count: number) {
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.index = box.index;
+  geometry.attributes = box.attributes;
+  geometry.instanceCount = count;
+  return geometry;
+}
+
+/** An instanced set of plates, or of whatever `look` describes. Position comes from the vertex shader. */
+export function usePlates(vertexShader: string, count: number, uniforms: Record<string, unknown>, look = { geometry: plateGeometry, fragmentShader }) {
   const plates = useMemo(() => {
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.index = box.index;
-    geometry.attributes = box.attributes;
-    geometry.instanceCount = count;
+    const geometry = look.geometry(count);
     const material = new THREE.ShaderMaterial({
       vertexShader,
-      fragmentShader,
+      fragmentShader: look.fragmentShader,
       uniforms: {
         uCount: { value: count },
         uTheme: { value: isLight() },
@@ -24,7 +29,7 @@ export function usePlates(vertexShader: string, count: number, uniforms: Record<
       },
     });
     return { geometry, material };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms are initial values only
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms are initial values only, look is constant
   }, [vertexShader, count]);
 
   useEffect(

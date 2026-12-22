@@ -15,7 +15,7 @@ function Ask() {
     setQuery(q);
     setAnswer({ key: (answer?.key ?? 0) + 1, found: retrieve(q) });
     stage.query++;
-    stage.jump = 0.49; // straight to the retrieval beat
+    stage.jump = 0.42; // just before the question is typed
   };
   return (
     <div className="w-full max-w-md">
