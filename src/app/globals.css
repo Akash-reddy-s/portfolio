@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+:root {
+  color-scheme: dark;
+  --bg: #050505;
+  --raise: #0d0d0e;
+  --ink: #f5f5f7;
+  --dim: #a3a3a8;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  /* The one accent: a highlighter. Always a fill behind --mark-ink, never a text colour. */
+  --mark: #e2ff3b;
+  --mark-ink: #0a0a0a;
+  --gutter: clamp(1.25rem, 2.6vw, 2.75rem);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f7f5;
+  --raise: #ffffff;
+  --ink: #0a0a0b;
+  --dim: #5a5a60;
+  --line: rgba(0, 0, 0, 0.1);
+  --line-strong: rgba(0, 0, 0, 0.28);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-raise: var(--raise);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --font-display: var(--font-syne), sans-serif;
+  --font-sans: var(--font-geist), sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-geist), sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    font-variant-numeric: lining-nums;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-syne), sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+  p, li { text-wrap: pretty; }
+  ::selection { background: var(--mark); color: var(--mark-ink); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  button { cursor: pointer; }
+}
+
+@layer components {
+  .meta { font-family: var(--font-jetbrains), monospace; font-size: 0.8125rem; line-height: 1.5; color: var(--dim); }
+  .title { font-size: clamp(2.375rem, 7.2vw, 7.5rem); }
+  .section { position: relative; z-index: 10; background: var(--bg); padding: clamp(5rem, 9vw, 8.5rem) var(--gutter); }
+
+  /* Highlighter sweep: a marker stroke that scales in behind the text. */
+  .hl { position: relative; isolation: isolate; transition: color 0.35s var(--ease-out-expo); }
+  .hl::before {
+    content: ""; position: absolute; z-index: -1; inset: 0.02em -0.18em;
+    background: var(--mark); transform: scaleX(0); transform-origin: 0 50%;
+    transition: transform 0.5s var(--ease-out-expo);
+  }
+  .hl[data-on="true"] { color: var(--mark-ink); }
+  .hl[data-on="true"]::before { transform: scaleX(1); }
+
+  .btn {
+    position: relative; display: inline-flex; align-items: center; min-height: 3.25rem; padding: 0 1.6rem;
+    font-weight: 500; white-space: nowrap; overflow: hidden; isolation: isolate; border: 1px solid var(--line-strong);
+    transition: color 0.35s var(--ease-out-expo);
+  }
+  .btn::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink);
+    transform: translateY(101%); transition: transform 0.45s var(--ease-out-expo);
+  }
+  .btn-mark { background: var(--mark); color: var(--mark-ink); border-color: transparent; }
+  .btn:active { opacity: 0.8; }
+  @media (hover: hover) {
+    .btn:hover { color: var(--bg); }
+    .btn:hover::before { transform: none; }
+  }
+  .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; text-decoration-color: var(--line-strong); }
+  .link:hover { text-decoration-color: currentColor; }
+}
+
+/* SplitText masks clip descenders; give each line room and take it back. */
+.line-mask { padding-bottom: 0.18em; margin-bottom: -0.18em; }
+
+/* Letters rise from behind the baseline without clipping their overlapping sides. */
+.name { clip-path: inset(-0.1em -1em -0.04em); }
+
+.grain {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.045;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Preloader. Pure CSS, so it always lifts even if a script fails. 1.3s end to end. */
+@property --count { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.preloader { position: fixed; inset: 0; z-index: 90; pointer-events: none; animation: gone 0s 1.35s forwards; }
+.preloader i { position: absolute; inset-block: 0; width: 25.1%; background: var(--ink); animation: lift 0.5s calc(0.72s + var(--i) * 0.04s) cubic-bezier(0.76, 0, 0.24, 1) forwards; }
+.preloader b {
+  position: absolute; left: var(--gutter); bottom: 0; color: var(--bg); font: 800 clamp(6rem, 26vw, 26rem)/0.9 var(--font-syne), sans-serif;
+  letter-spacing: -0.05em; font-variant-numeric: lining-nums tabular-nums; counter-reset: n var(--count);
+  animation: count 0.7s cubic-bezier(0.3, 0, 0.2, 1) forwards, countOut 0.3s 0.7s ease-in forwards;
+}
+.preloader b::after { content: counter(n); }
+@keyframes count { to { --count: 100; } }
+@keyframes countOut { to { transform: translateY(-40%); opacity: 0; } }
+@keyframes lift { to { transform: translateY(-101%); } }
+@keyframes gone { to { visibility: hidden; } }
+
+/* Pinned gallery on desktop; a native swipe carousel everywhere else. Must match the query in Work.tsx. */
+.gallery { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* A mouse cannot swipe, so it gets a scrollbar whenever the gallery is not pinned. */
+@media (hover: hover) { .gallery { scrollbar-width: thin; scrollbar-color: var(--dim) transparent; padding-bottom: 2rem; } }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .gallery { overflow: clip; scroll-snap-type: none; padding-bottom: 0; }
+}
+
+.cursor-on, .cursor-on * { cursor: none !important; }
+
+/* Diagrams: a signal that travels along each path. */
+.flow { stroke-dasharray: 3 9; animation: flow 1.4s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+
+.live-dot { animation: blink 2.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: wipe 0.7s var(--ease-out-expo); }
+@keyframes wipe { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::view-transition-new(root) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .preloader { display: none; }
+}
