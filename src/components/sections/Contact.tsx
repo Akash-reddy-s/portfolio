@@ -2,6 +2,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Magnetic } from "@/components/motion/Magnetic";
+import { stretchLetters } from "@/components/motion/stretchLetters";
 import { profile } from "@/data/portfolio";
 import { FINE_POINTER, gsap, MOTION_OK, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 import { activeScene, stage } from "@/lib/stage";
@@ -36,18 +37,9 @@ export function Contact() {
           stagger: 0.035,
           scrollTrigger: { trigger: title.current, start: "top 88%", once: true },
         });
-        // Letters stretch toward the cursor as it passes.
-        const pulls = split.chars.map((c) => gsap.quickTo(c, "scaleY", { duration: 0.6, ease: "power3.out" }));
-        const move = (e: PointerEvent) =>
-          split.chars.forEach((c, i) => {
-            const r = c.getBoundingClientRect();
-            const d = Math.abs(e.clientX - r.left - r.width / 2) / innerWidth;
-            const near = Math.abs(e.clientY - r.bottom + r.height / 2) < innerHeight * 0.3;
-            pulls[i](near ? 1 + 0.42 * Math.exp(-d * d * 60) : 1);
-          });
-        if (ctx.conditions!.pointer) root.current!.addEventListener("pointermove", move);
+        const release = ctx.conditions!.pointer && stretchLetters(split.chars, root.current!);
         return () => {
-          root.current?.removeEventListener("pointermove", move);
+          if (release) release();
           split.revert();
         };
       });
@@ -63,7 +55,10 @@ export function Contact() {
 
   const copy = () =>
     navigator.clipboard.writeText(profile.email).then(
-      () => setToast("Email copied"),
+      () => {
+        setToast("Email copied");
+        stage.burst = true; // the card index celebrates
+      },
       () => setToast("Copy was blocked. Select the address instead."),
     );
 

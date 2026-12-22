@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+/* Laptops with little vertical room. */
+@custom-variant short (@media (max-height: 760px));
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 :root {
@@ -71,11 +73,11 @@
   .section { position: relative; z-index: 10; background: var(--bg); padding: clamp(5rem, 9vw, 8.5rem) var(--gutter); }
 
   /* Highlighter sweep: a marker stroke that scales in behind the text. */
-  .hl { position: relative; isolation: isolate; transition: color 0.35s var(--ease-out-expo); }
+  .hl { position: relative; isolation: isolate; transition: color 0.35s var(--wait, 0s) var(--ease-out-expo); }
   .hl::before {
-    content: ""; position: absolute; z-index: -1; inset: 0.02em -0.18em;
+    content: ""; position: absolute; z-index: -1; inset: 0.02em var(--pad, -0.18em);
     background: var(--mark); transform: scaleX(0); transform-origin: 0 50%;
-    transition: transform 0.5s var(--ease-out-expo);
+    transition: transform 0.5s var(--wait, 0s) var(--ease-out-expo);
   }
   .hl[data-on="true"] { color: var(--mark-ink); }
   .hl[data-on="true"]::before { transform: scaleX(1); }
@@ -95,6 +97,13 @@
     .btn:hover { color: var(--bg); }
     .btn:hover::before { transform: none; }
   }
+  /* A certificate row fills like a marker stroke under the cursor. */
+  .cert { position: relative; isolation: isolate; transition: color 0.3s, padding 0s; }
+  .cert::before { content: ""; position: absolute; inset: 0 calc(var(--gutter) * -0.4); z-index: -1; background: var(--mark); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.55s var(--ease-out-expo); }
+  @media (hover: hover) {
+    .cert:hover, .cert:hover * { color: var(--mark-ink); }
+    .cert:hover::before { transform: none; }
+  }
   .link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; text-decoration-color: var(--line-strong); }
   .link:hover { text-decoration-color: currentColor; }
 }
@@ -103,7 +112,7 @@
 .line-mask { padding-bottom: 0.18em; margin-bottom: -0.18em; }
 
 /* Letters rise from behind the baseline without clipping their overlapping sides. */
-.name { clip-path: inset(-0.1em -1em -0.04em); }
+.name { clip-path: inset(-1em -1em -0.04em); }
 
 .grain {
   position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.045;
@@ -125,19 +134,58 @@
 @keyframes lift { to { transform: translateY(-101%); } }
 @keyframes gone { to { visibility: hidden; } }
 
-/* Pinned gallery on desktop; a native swipe carousel everywhere else. Must match the query in Work.tsx. */
-.gallery { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-/* A mouse cannot swipe, so it gets a scrollbar whenever the gallery is not pinned. */
-@media (hover: hover) { .gallery { scrollbar-width: thin; scrollbar-color: var(--dim) transparent; padding-bottom: 2rem; } }
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .gallery { overflow: clip; scroll-snap-type: none; padding-bottom: 0; }
-}
+/* Work chapters share one stage. Inactive ones stay in the tab order; focusing one scrolls to it. */
+.chapter { position: absolute; inset: 0; pointer-events: none; }
+.chapter[data-state="active"] :is(a, button, form) { pointer-events: auto; }
+.swap { display: inline-block; overflow: clip; padding: 0.06em 0.04em 0.16em; margin: -0.06em -0.04em -0.16em; vertical-align: top; }
+.swap > span { display: inline-block; transition: transform 0.9s calc(var(--d, 0) * 45ms) var(--ease-out-expo); }
+.rise { transition: transform 0.9s calc(var(--d, 0) * 45ms) var(--ease-out-expo), opacity 0.5s calc(var(--d, 0) * 45ms); }
+.chapter:not([data-state="active"]) :is(.swap > span, .rise) { transition-delay: 0s; transition-duration: 0.45s; }
+.chapter[data-state="next"] .swap > span { transform: translateY(175%) rotate(6deg); }
+.chapter[data-state="past"] .swap > span { transform: translateY(-175%) rotate(-4deg); }
+.chapter[data-state="next"] .rise { transform: translateY(2.5rem); opacity: 0; }
+.chapter[data-state="past"] .rise { transform: translateY(-2.5rem); opacity: 0; }
 
 .cursor-on, .cursor-on * { cursor: none !important; }
 
-/* Diagrams: a signal that travels along each path. */
-.flow { stroke-dasharray: 3 9; animation: flow 1.4s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -24; } }
+/* Arsenal threads: drawn from the skill, then the proof lights up. */
+.thread path { stroke-dasharray: 1; animation: thread 0.8s var(--wait) var(--ease-out-expo) backwards; }
+.thread circle { animation: appear 0.3s calc(var(--wait) + 0.45s) backwards; }
+@keyframes thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.outlined { color: transparent; -webkit-text-stroke: 1.5px var(--dim); }
+
+/* Hero word: the incoming one is stroked in over the outgoing one. */
+.build { clip-path: inset(0 100% 0 0); }
+.build[data-build="in"] { z-index: 1; clip-path: inset(0); transition: clip-path 0.75s cubic-bezier(0.76, 0, 0.24, 1); }
+.build[data-build="in"] > span { animation: slide 0.9s var(--ease-out-expo) backwards; }
+.build[data-build="out"] { clip-path: inset(0 0 0 100%); transition: clip-path 0.75s cubic-bezier(0.76, 0, 0.24, 1); }
+@keyframes slide { from { transform: translateX(-0.6em); } }
+
+/* The three principle loops in About. */
+.scanline { position: absolute; inset: 0 0 auto; height: 2px; background: var(--ink); animation: scan 4s linear infinite; }
+@keyframes scan { from { transform: translateY(0); } 80%, to { transform: translateY(11rem); } }
+.flagged { position: relative; isolation: isolate; animation: flagText 4s infinite; }
+.flagged::before { content: ""; position: absolute; inset: 0.1em -0.25em; z-index: -1; background: var(--mark); transform-origin: 0 50%; animation: flag 4s infinite; }
+@keyframes flag { 0%, 40% { transform: scaleX(0); } 48%, 94% { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes flagText { 0%, 41% { color: inherit; } 45%, 94% { color: var(--mark-ink); } }
+.cite-mark { transform-box: fill-box; transform-origin: 0 50%; animation: flag 4s -1.2s infinite; }
+.cite-line { stroke-dasharray: 1; animation: cite 4s -1.2s infinite; }
+@keyframes cite { 0%, 46% { stroke-dashoffset: 1; opacity: 1; } 62%, 92% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
+.cite-source { transform-box: fill-box; transform-origin: 0 50%; animation: pop 4s -1.2s infinite; }
+@keyframes pop { 0%, 60% { transform: scale(0.6); opacity: 0; } 68%, 92% { transform: none; opacity: 1; } to { opacity: 0; } }
+.job { animation: job 6s linear infinite; }
+@keyframes job { to { transform: translateX(330px); } }
+.job-done { animation: done 6s linear infinite; }
+@keyframes done { 0%, 53% { opacity: 0; } 54%, to { opacity: 1; } }
+.worker { animation: stamp 1s infinite; }
+@keyframes stamp { 0%, 30%, to { transform: none; } 12% { transform: translateY(10px); } }
+
+/* Retrieved text is laid down like a highlighter stroke, then its source appears. */
+.answer { animation: stroke 0.9s 0.35s var(--ease-out-expo) backwards; }
+.answer-source { animation: appear 0.4s 1s backwards; }
+@keyframes stroke { from { clip-path: inset(-5% 100% -5% 0); } to { clip-path: inset(-5% -5% -5% 0); } }
+@keyframes appear { from { opacity: 0; } }
 
 .live-dot { animation: blink 2.4s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
@@ -149,4 +197,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-new(root) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .preloader { display: none; }
+  .vignette *, .vignette *::before { animation: none !important; }
+  .scanline { display: none; }
+  .flagged { color: var(--mark-ink); }
+  .job:nth-of-type(n) { transform: translateX(calc(var(--i, 0) * 55px)); }
 }

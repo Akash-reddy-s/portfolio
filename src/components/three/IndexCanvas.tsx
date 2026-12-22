@@ -2,13 +2,16 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
-import { activeScene } from "@/lib/stage";
+import { activeScene, chapter } from "@/lib/stage";
 import { CardRing } from "./CardRing";
+import { Systems } from "./Systems";
 
 /** In reduced-motion mode nothing loops, so redraw when the section or the theme changes. */
-function RedrawOnChange({ scene }: { scene: string | null }) {
+function RedrawOnChange() {
+  const scene = activeScene.use();
+  const current = chapter.use();
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [invalidate, scene]);
+  useEffect(() => invalidate(), [invalidate, scene, current]);
   useEffect(() => {
     const observer = new MutationObserver(() => invalidate());
     observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
@@ -29,8 +32,9 @@ export default function IndexCanvas({ low, still }: { low: boolean; still: boole
       style={{ visibility: active ? "visible" : "hidden" }}
     >
       <PerformanceMonitor onDecline={() => setMaxDpr((d) => Math.max(0.7, d * 0.75))} />
-      <CardRing count={low ? 84 : 132} scene={active ?? "hero"} still={still} />
-      {still && <RedrawOnChange scene={active} />}
+      <CardRing count={low ? 84 : 132} still={still} />
+      <Systems count={low ? 1500 : 2400} still={still} />
+      {still && <RedrawOnChange />}
     </Canvas>
   );
 }

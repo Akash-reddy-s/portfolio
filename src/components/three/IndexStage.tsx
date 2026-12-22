@@ -1,7 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { activeScene } from "@/lib/stage";
+import { SystemStill } from "@/components/sections/SystemStill";
+import { projects } from "@/data/portfolio";
+import { activeScene, chapter } from "@/lib/stage";
 
 const IndexCanvas = dynamic(() => import("./IndexCanvas"), { ssr: false });
 
@@ -22,6 +24,7 @@ function detectTier(): Tier {
 export function IndexStage() {
   const [config, setConfig] = useState<{ tier: Tier; still: boolean } | null>(null);
   const active = activeScene.use();
+  const current = chapter.use();
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setConfig({ tier: detectTier(), still: reduced.matches });
@@ -33,6 +36,13 @@ export function IndexStage() {
   return (
     <div className="pointer-events-none fixed inset-0 z-0" aria-hidden>
       {config && config.tier !== "none" && <IndexCanvas key={String(config.still)} low={config.tier === "low"} still={config.still} />}
+      {config?.tier === "none" && active === "work" && (
+        <div className="absolute inset-x-0 top-0 h-1/2 lg:inset-y-0 lg:left-auto lg:h-full lg:w-[56%]">
+          {projects.map((p, i) => (
+            <SystemStill key={p.id} id={p.id} className={`absolute inset-0 size-full transition-opacity duration-500 ${current === i + 1 ? "" : "opacity-0"}`} />
+          ))}
+        </div>
+      )}
       {config?.tier === "none" && active === "hero" && (
         <>
           <img src="/ring-dark.webp" alt="" className="size-full object-cover light:hidden" />

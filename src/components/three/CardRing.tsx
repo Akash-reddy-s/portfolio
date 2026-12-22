@@ -1,60 +1,37 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { entries } from "@/data/portfolio";
-import { picked, stage } from "@/lib/stage";
-import { fragmentShader, vertexShader } from "./shaders";
+import { activeScene, picked, stage } from "@/lib/stage";
+import { followTheme, pointerOnPlane, usePlates } from "./plates";
+import { ringVertexShader } from "./shaders";
 
 const TAU = Math.PI * 2;
 const { damp, lerp, smoothstep } = THREE.MathUtils;
-const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 const hit = new THREE.Vector3();
-const inverse = new THREE.Matrix4();
 
-type Props = { count: number; scene: "hero" | "contact"; still: boolean };
+type Props = { count: number; still: boolean };
 
-export function CardRing({ count, scene, still }: Props) {
+export function CardRing({ count, still }: Props) {
+  const scene = activeScene.use();
+  const shown = scene === "hero" || scene === "contact";
   const group = useRef<THREE.Group>(null);
   const size = useThree((s) => s.size);
   const pointer = useRef({ ndc: new THREE.Vector2(0.3, 0.2), moved: false, seen: -10, energy: 0 });
   const motion = useRef({ spin: 0.6, card: 0, step: 0, nextAuto: 0 });
 
-  const [geometry, material] = useMemo(() => {
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.index = box.index;
-    geo.attributes = box.attributes;
-    geo.instanceCount = count;
-    const mat = new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms: {
-        uCount: { value: count },
-        uTime: { value: 0 },
-        uOpen: { value: still ? 1 : 0 },
-        uSpin: { value: 0 },
-        uPick: { value: 0 },
-        uPickAmount: { value: 0 },
-        uEnergy: { value: 0 },
-        uTheme: { value: document.documentElement.dataset.theme === "light" ? 1 : 0 },
-        uMark: { value: new THREE.Vector3(0.886, 1, 0.231) }, // --mark
-      },
-    });
-    return [geo, mat] as const;
-  }, [count, still]);
+  const { geometry, material } = usePlates(ringVertexShader, count, {
+    uTime: 0, uOpen: still ? 1 : 0, uSpin: 0, uPick: 0, uPickAmount: 0, uEnergy: 0, uBurst: 0,
+  });
 
   useEffect(() => {
-    const open = material.uniforms.uOpen;
+    if (still) return;
     // Starts as the preloader curtain lifts, so the deck fans open in full view.
-    const intro = still ? null : gsap.to(open, { value: 1, duration: 1.9, delay: 0.25, ease: "expo.inOut" });
-    return () => {
-      intro?.kill();
-      geometry.dispose();
-      material.dispose();
-    };
-  }, [geometry, material, still]);
+    const intro = gsap.to(material.uniforms.uOpen, { value: 1, duration: 1.9, delay: 0.25, ease: "expo.inOut" });
+    return () => void intro.kill();
+  }, [material, still]);
 
   useEffect(() => {
     const p = pointer.current;
@@ -70,6 +47,7 @@ export function CardRing({ count, scene, still }: Props) {
   }, []);
 
   useFrame(({ camera, raycaster, clock }, delta) => {
+    if (!shown) return;
     const g = group.current!;
     const u = material.uniforms;
     const p = pointer.current;
@@ -118,9 +96,7 @@ export function CardRing({ count, scene, still }: Props) {
     if (p.moved) {
       // Cast the cursor onto the ring's own plane and read the angle: that is the query.
       p.moved = false;
-      raycaster.setFromCamera(p.ndc, camera);
-      const ray = raycaster.ray.applyMatrix4(inverse.copy(g.matrixWorld).invert());
-      if (ray.intersectPlane(plane, hit)) m.card = cardAt(Math.atan2(hit.y, hit.x));
+      if (pointerOnPlane(g, p.ndc, raycaster, camera, hit)) m.card = cardAt(Math.atan2(hit.y, hit.x));
     } else if (!still && now - p.seen > 5 && now > m.nextAuto) {
       // Nobody is pointing (touch, or an idle mouse): browse cards on the side that faces the viewer.
       m.step = (m.step + 2) % 5;
@@ -135,12 +111,18 @@ export function CardRing({ count, scene, still }: Props) {
     u.uPick.value += still ? wrapped : wrapped * (1 - Math.exp(-9 * dt));
     u.uPickAmount.value = still ? 1 : damp(u.uPickAmount.value, u.uOpen.value > 0.98 ? 1 : 0, 4, dt);
 
-    const theme = document.documentElement.dataset.theme === "light" ? 1 : 0;
-    u.uTheme.value = still ? theme : damp(u.uTheme.value, theme, 7, dt);
+    if (stage.burst) {
+      stage.burst = false;
+      if (!still) {
+        gsap.killTweensOf(u.uBurst);
+        gsap.timeline().to(u.uBurst, { value: 1, duration: 0.5, ease: "expo.out" }).to(u.uBurst, { value: 0, duration: 1.6, ease: "expo.inOut" });
+      }
+    }
+    followTheme(material, dt, still);
   });
 
   return (
-    <group ref={group}>
+    <group ref={group} visible={shown}>
       <mesh geometry={geometry} material={material} frustumCulled={false} />
     </group>
   );

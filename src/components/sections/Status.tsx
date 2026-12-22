@@ -1,4 +1,5 @@
 "use client";
+import { Digits } from "@/components/motion/Digits";
 import { profile } from "@/data/portfolio";
 import { useNow } from "@/lib/useNow";
 
@@ -28,9 +29,8 @@ export function Clock({ className }: { className?: string }) {
   );
 }
 
-/** Whole months since the first industry role. */
-export function MonthsInIndustry() {
+/** Whole months since a date, as a rolling number. */
+export function MonthsSince({ year, month }: { year: number; month: number }) {
   const now = useNow();
-  const { year, month } = profile.industrySince;
-  return <>{now ? (now.getFullYear() - year) * 12 + now.getMonth() + 1 - month : "–"}</>;
+  return <Digits value={now ? String((now.getFullYear() - year) * 12 + now.getMonth() + 1 - month) : "0"} />;
 }

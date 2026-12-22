@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { lenis } from "@/components/motion/SmoothScroll";
 import type { Project } from "@/data/portfolio";
-import { ProjectDiagram } from "./Diagrams";
+import { SystemStill } from "./SystemStill";
 
 export function ProjectLinks({ links }: { links: Project["links"] }) {
   if (!links?.live && !links?.github) return null;
@@ -61,17 +61,18 @@ export function CaseStudy({ project, onClose }: { project: Project | null; onClo
               </div>
               <h2 className="mt-8 text-[clamp(2.25rem,4.6vw,4.25rem)]">{project.title}</h2>
               <p className="mt-6 max-w-2xl text-[clamp(1.25rem,1.7vw,1.5rem)] leading-snug">{project.summary}</p>
-              <div className="group mt-10 border border-line bg-raise p-5 md:p-10">
-                <ProjectDiagram id={project.id} className="w-full" />
-              </div>
+              <motion.div initial={{ clipPath: "inset(0 0 100% 0)" }} animate={{ clipPath: "inset(0 0 0% 0)" }} transition={{ duration: 1.1, delay: 0.25, ease }} className="mt-10 border border-line bg-raise">
+                <SystemStill id={project.id} className="aspect-[16/10] w-full p-4 md:p-8" />
+              </motion.div>
 
               <h3 className="mt-14 text-2xl">Architecture</h3>
               <ol className="mt-6 grid gap-x-8 gap-y-6 md:grid-cols-2">
-                {project.flow.map((s) => (
-                  <li key={s.name} className="border-t border-line-strong pt-4">
+                {project.flow.map((s, i) => (
+                  <motion.li key={s.name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.1 * i, ease }} className="relative pt-4">
+                    <motion.span aria-hidden initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.15 + 0.18 * i, ease }} className="absolute inset-x-0 top-0 h-0.5 origin-left bg-mark outline outline-line" />
                     <strong className="font-medium">{s.name}</strong>
                     <p className="text-dim">{s.detail}</p>
-                  </li>
+                  </motion.li>
                 ))}
               </ol>
 

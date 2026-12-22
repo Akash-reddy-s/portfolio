@@ -1,145 +1,157 @@
 "use client";
 import { useRef, useState } from "react";
-import { Magnetic } from "@/components/motion/Magnetic";
-import { RevealLines } from "@/components/motion/Reveal";
 import { lenis } from "@/components/motion/SmoothScroll";
-import { Tilt } from "@/components/motion/Tilt";
 import { type Project, projects } from "@/data/portfolio";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { activeScene, beat, chapter, stage } from "@/lib/stage";
 import { CaseStudy, ProjectLinks } from "./CaseStudy";
-import { ProjectDiagram } from "./Diagrams";
+import { controls } from "./Controls";
+
+const last = projects.length;
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+/** Words that roll in and out with their chapter. */
+function Words({ children, from = 0 }: { children: string; from?: number }) {
+  return children.split(" ").map((word, i) => (
+    <span key={i}>
+      <span className="swap">
+        <span style={{ "--d": from + i } as React.CSSProperties}>{word}</span>
+      </span>{" "}
+    </span>
+  ));
+}
+
+function Beats({ items, live }: { items: string[]; live: boolean }) {
+  const now = beat.use();
+  return (
+    <ol className="rise hidden gap-1 text-right lg:grid" style={{ "--d": 6 } as React.CSSProperties}>
+      {items.map((b, i) => (
+        <li key={b}>
+          <span data-on={live && i === now} className="hl inline-block text-lg font-medium">
+            {b}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function Work() {
   const root = useRef<HTMLElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
+  const bars = useRef<HTMLDivElement>(null);
+  const trigger = useRef<ScrollTrigger>(null);
   const [open, setOpen] = useState<Project | null>(null);
+  const now = chapter.use();
+  const state = (i: number) => (i === now ? "active" : i < now ? "past" : "next");
 
   useGSAP(
     () => {
-      // Must match the .gallery query in globals.css.
-      gsap.matchMedia().add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
-        const el = track.current!;
-        const distance = () => el.scrollWidth - innerWidth;
-        const tween = gsap.to(el, { x: () => -distance(), ease: "none" });
-        const st = ScrollTrigger.create({
-          trigger: root.current,
-          start: "top top",
-          end: () => `+=${distance()}`,
-          pin: true,
-          animation: tween,
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => gsap.set(bar.current, { scaleX: self.progress }),
-        });
-        // Each drawing drifts against its frame for depth.
-        gsap.utils.toArray<HTMLElement>("[data-drift]").forEach((d) =>
-          gsap.fromTo(d, { xPercent: 9 }, {
-            xPercent: -9,
-            ease: "none",
-            scrollTrigger: { trigger: d.parentElement, containerAnimation: tween, start: "left right", end: "right left", scrub: true },
-          }),
-        );
-
-        // Dragging moves the page scroll, so the pin, the bar and the wheel always agree.
-        let startX = 0;
-        let startScroll = 0;
-        let dragging = false;
-        let moved = false;
-        const down = (e: PointerEvent) => {
-          if (e.button !== 0) return;
-          dragging = true;
-          moved = false;
-          startX = e.clientX;
-          startScroll = scrollY;
-        };
-        const move = (e: PointerEvent) => {
-          if (!dragging) return;
-          const dx = e.clientX - startX;
-          if (Math.abs(dx) > 6) moved = true;
-          if (moved) lenis?.scrollTo(gsap.utils.clamp(st.start, st.end, startScroll - dx * 1.6));
-        };
-        const up = () => void (dragging = false);
-        const click = (e: MouseEvent) => {
-          if (moved) e.stopPropagation(), e.preventDefault();
-          moved = false;
-        };
-        // Tabbing to an off-screen project brings it into view.
-        const focus = (e: FocusEvent) => {
-          const target = e.target as HTMLElement;
-          if (!target.matches(":focus-visible")) return;
-          const x = target.closest("article")!.offsetLeft - innerWidth * 0.12;
-          lenis?.scrollTo(gsap.utils.clamp(st.start, st.end, st.start + x));
-        };
-        el.addEventListener("pointerdown", down);
-        addEventListener("pointermove", move);
-        addEventListener("pointerup", up);
-        el.addEventListener("click", click, true);
-        el.addEventListener("focusin", focus);
-        return () => {
-          el.removeEventListener("pointerdown", down);
-          removeEventListener("pointermove", move);
-          removeEventListener("pointerup", up);
-          el.removeEventListener("click", click, true);
-          el.removeEventListener("focusin", focus);
-        };
+      ScrollTrigger.create({
+        trigger: root.current,
+        start: "top bottom",
+        end: "bottom top",
+        onToggle: ({ isActive }) => activeScene.set(isActive ? "work" : null),
+      });
+      const fills = gsap.utils.toArray<HTMLElement>("[data-fill]", bars.current);
+      trigger.current = ScrollTrigger.create({
+        trigger: root.current,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate: ({ progress }) => {
+          const x = progress * last;
+          // Each system holds still for a while, then hands over to the next.
+          stage.work = Math.floor(x) + smooth(gsap.utils.clamp(0, 1, ((x % 1) - 0.28) / 0.44));
+          chapter.set(Math.round(stage.work));
+          fills.forEach((f, i) => gsap.set(f, { scaleX: gsap.utils.clamp(0, 1, x - i - 0.5 + (i === last - 1 ? (x - i) * 0.5 : 0)) }));
+        },
       });
     },
     { scope: root },
   );
 
-  return (
-    // The anchor is this wrapper: a pinned element reports its end position to links coming from below.
-    <div id="work">
-      <section ref={root} className="relative z-10 flex flex-col justify-center overflow-clip bg-bg py-24 lg:h-svh lg:py-0">
-        <div className="gallery">
-          <div ref={track} data-cursor="Drag" className="flex w-max select-none items-start gap-6 px-(--gutter) lg:items-center lg:gap-[7vw] lg:pr-[14vw]">
-            <div className="w-[78vw] shrink-0 md:w-[60vw] snap-start scroll-ml-(--gutter) lg:w-[52vw]">
-              <p className="meta mb-6">03 / Selected work</p>
-              <RevealLines as="h2" className="title">
-                Four systems, opened up.
-              </RevealLines>
-              <p className="mt-8 max-w-md text-dim">Two retrieve and cite, one takes orders, one looks for threats. Open any of them for the architecture.</p>
-            </div>
+  const goTo = (i: number) => {
+    const { start, end } = trigger.current!;
+    const top = start + ((end - start) * i) / last;
+    if (lenis) lenis.scrollTo(top);
+    else scrollTo(0, top);
+  };
 
-            {projects.map((p, i) => (
-              <article key={p.id} className={`flex w-[86vw] shrink-0 snap-center flex-col gap-7 md:w-[70vw] lg:w-[58vw] ${i % 2 ? "lg:flex-col-reverse" : ""}`}>
-                <Tilt max={5} className="border border-line bg-raise">
-                  <button type="button" onClick={() => setOpen(p)} data-cursor="View" aria-label={`Open case study: ${p.title}`} className="group grid w-full place-items-center p-4 -outline-offset-4 lg:h-[50svh]">
-                    <span data-drift className="block w-full lg:h-full">
-                      <ProjectDiagram id={p.id} className="pointer-events-none w-full lg:h-full lg:max-h-[46svh]" />
-                    </span>
+  // Horizontal drag turns the system; vertical drag still scrolls.
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    stage.yaw = gsap.utils.clamp(-1.4, 1.4, stage.yaw + (e.clientX - drag.current.x) * 0.006);
+    if (e.pointerType === "mouse") stage.pitch = gsap.utils.clamp(-0.7, 0.7, stage.pitch + (e.clientY - drag.current.y) * 0.004);
+    drag.current = { x: e.clientX, y: e.clientY };
+  };
+  const release = () => void (drag.current = null);
+
+  return (
+    <>
+      <section ref={root} id="work" className="relative z-10 h-[600svh]">
+        <div
+          data-cursor="Drag"
+          onPointerDown={(e) => {
+            if (e.button === 0 && !(e.target as Element).closest("a, button, input")) drag.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={onPointerMove}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={release}
+          className="sticky top-0 h-svh touch-pan-y select-none overflow-clip"
+        >
+          <header className="chapter flex flex-col justify-end px-(--gutter) pb-28 lg:justify-center lg:pb-0" data-state={state(0)}>
+            <p className="meta rise mb-6">03 / Selected work</p>
+            <h2 className="title max-w-[12ch]">
+              <Words>Four systems. All running.</Words>
+            </h2>
+            <p className="rise mt-6 max-w-sm" style={{ "--d": 5 } as React.CSSProperties}>
+              Scroll to assemble them. Drag to turn them. Every one takes your input.
+            </p>
+          </header>
+
+          {projects.map((p, i) => (
+            <article
+              key={p.id}
+              data-state={state(i + 1)}
+              onFocus={() => i + 1 !== now && goTo(i + 1)}
+              className="chapter flex items-end justify-between gap-10 px-(--gutter) pb-24 lg:pb-28 short:pb-20"
+            >
+              <div className="w-full lg:w-[40vw]">
+                <p className="meta rise mb-3 lg:mb-5">
+                  {String(i + 1).padStart(2, "0")} / {p.year}
+                </p>
+                <h3 className="text-[clamp(1.75rem,min(4.3vw,7.2svh),4.5rem)]">
+                  <Words from={1}>{p.title}</Words>
+                </h3>
+                <p className="rise mt-4 max-w-md max-lg:text-[0.9375rem] lg:mt-6 short:mt-3" style={{ "--d": 5 } as React.CSSProperties}>
+                  {p.summary}
+                </p>
+                <div className="rise mt-4 flex flex-wrap items-center gap-3 lg:mt-7 short:mt-3" style={{ "--d": 7 } as React.CSSProperties}>
+                  {controls[p.id]}
+                  <button type="button" onClick={() => setOpen(p)} aria-label={`Open case study: ${p.title}`} className="btn bg-bg" data-cursor="Open">
+                    Read the case study
                   </button>
-                </Tilt>
-                <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[1.25fr_1fr]">
-                  <div>
-                    <p className="meta mb-3">
-                      {String(i + 1).padStart(2, "0")} / {p.year}
-                    </p>
-                    <h3 className="text-[clamp(1.75rem,3.1vw,3.25rem)]">{p.title}</h3>
-                  </div>
-                  <div className="flex flex-col items-start gap-5">
-                    <p>{p.outcome}.</p>
-                    <p className="meta">{p.stack.join(", ")}</p>
-                    <div className="flex flex-wrap gap-3">
-                      <Magnetic>
-                        <button type="button" onClick={() => setOpen(p)} className="btn" data-cursor="Open">
-                          Read the case study
-                        </button>
-                      </Magnetic>
-                      <ProjectLinks links={p.links} />
-                    </div>
-                  </div>
+                  <ProjectLinks links={p.links} />
                 </div>
-              </article>
+              </div>
+              <Beats items={p.beats} live={now === i + 1} />
+            </article>
+          ))}
+
+          <div ref={bars} role="group" aria-label="Projects" className="absolute inset-x-(--gutter) bottom-5 grid grid-cols-4 gap-3">
+            {projects.map((p, i) => (
+              <button key={p.id} type="button" onClick={() => goTo(i + 1)} aria-label={`Go to ${p.short}`} aria-current={now === i + 1} className={`meta min-h-11 text-left transition-colors hover:text-ink ${now === i + 1 ? "text-ink" : ""}`}>
+                <span className="mb-2 block h-0.5 overflow-clip bg-line-strong">
+                  <span data-fill className="block h-full origin-left scale-x-0 bg-ink" />
+                </span>
+                <span className="max-md:hidden">{p.short}</span>
+              </button>
             ))}
           </div>
         </div>
-        <div className="absolute inset-x-(--gutter) bottom-8 hidden h-0.5 bg-line motion-safe:lg:block" aria-hidden>
-          <div ref={bar} className="h-full origin-left scale-x-0 bg-ink" />
-        </div>
       </section>
       <CaseStudy project={open} onClose={() => setOpen(null)} />
-    </div>
+    </>
   );
 }
